@@ -1,0 +1,6 @@
+{
+  "name": "Hanwha Aero Defender",
+  "description": "Experience the cutting-edge technology of Hanwha Aerospace through space, defense, and aviation challenges.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
