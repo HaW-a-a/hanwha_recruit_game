@@ -14,7 +14,9 @@ export const DefenseMission: React.FC<MissionProps> = ({ onComplete, onExit }) =
   const [projectiles, setProjectiles] = useState<Projectile[]>([]);
   const [score, setScore] = useState(0);
   const [health, setHealth] = useState(100);
+  const [timeLeft, setTimeLeft] = useState(60);
   const [gameOver, setGameOver] = useState(false);
+  const [success, setSuccess] = useState(false);
   const [flash, setFlash] = useState(false);
   
   const containerRef = useRef<HTMLDivElement>(null);
@@ -34,27 +36,42 @@ export const DefenseMission: React.FC<MissionProps> = ({ onComplete, onExit }) =
     }, 1200 - Math.min(score, 800));
 
     const moveInterval = setInterval(() => {
+      let hitCount = 0;
       setProjectiles(prev => {
         const next = prev.map(p => ({ ...p, y: p.y + p.speed }));
         const hitting = next.filter(p => p.y > 90);
-        if (hitting.length > 0) {
-          setHealth(h => {
-            const nextH = Math.max(0, h - hitting.length * 10);
-            if (nextH === 0) setGameOver(true);
-            return nextH;
-          });
-          setFlash(true);
-          setTimeout(() => setFlash(false), 100);
-        }
+        hitCount = hitting.length;
         return next.filter(p => p.y <= 90);
       });
+
+      if (hitCount > 0) {
+        setHealth(h => {
+          const nextH = Math.max(0, h - hitCount * 10);
+          if (nextH === 0) setGameOver(true);
+          return nextH;
+        });
+        setFlash(true);
+        setTimeout(() => setFlash(false), 100);
+      }
     }, 50);
+
+    const timerInterval = setInterval(() => {
+      setTimeLeft(t => {
+        if (t <= 1) {
+          setSuccess(true);
+          setGameOver(true);
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
 
     return () => {
       clearInterval(spawnInterval);
       clearInterval(moveInterval);
+      clearInterval(timerInterval);
     };
-  }, [score, gameOver]);
+  }, [score, gameOver, success]);
 
   const handleIntercept = (id: number) => {
     setProjectiles(prev => prev.filter(p => p.id !== id));
@@ -73,6 +90,10 @@ export const DefenseMission: React.FC<MissionProps> = ({ onComplete, onExit }) =
         </div>
         <div className="flex gap-12 text-[11px] opacity-80">
           <div className="text-right">
+            <div className="text-hanwha-orange opacity-50 uppercase text-[9px]">남은 시간</div>
+            <div className="text-white text-xl tracking-tighter">{timeLeft}s</div>
+          </div>
+          <div className="text-right">
             <div className="text-hanwha-orange opacity-50 uppercase text-[9px]">격추 수</div>
             <div className="text-white text-xl tracking-tighter">{(score / 100).toFixed(0)}</div>
           </div>
@@ -90,7 +111,7 @@ export const DefenseMission: React.FC<MissionProps> = ({ onComplete, onExit }) =
         {/* Background Image Accent */}
         <div 
             className="absolute inset-x-0 bottom-0 h-1/2 opacity-10 bg-cover bg-bottom pointer-events-none"
-            style={{ backgroundImage: "url('/src/assets/images/k9_thunder_artillery_1784252377159.jpg')" }}
+            style={{ backgroundImage: "url('/assets/images/k9_thunder_artillery_1784252377159.jpg')" }}
         />
 
         {/* Projectiles */}
@@ -143,6 +164,10 @@ export const DefenseMission: React.FC<MissionProps> = ({ onComplete, onExit }) =
                 <div className="text-[10px] text-hanwha-orange mb-1 uppercase tracking-widest">시스템 상태</div>
                 <div className="text-[10px] text-green-400 font-bold uppercase tracking-[0.2em]">방어망 동기화 완료</div>
             </div>
+            <div className="p-3 bg-black/60 border border-white/5 text-[9px] font-mono opacity-50 uppercase leading-tight">
+              [CMD] Redback IFV 전방 배치 완료.<br/>
+              [CMD] K9 자주포 정밀 타격 준비.
+            </div>
         </aside>
       </main>
 
@@ -157,13 +182,21 @@ export const DefenseMission: React.FC<MissionProps> = ({ onComplete, onExit }) =
               <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-hanwha-orange" />
               <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-hanwha-orange" />
               
-              <div className="w-16 h-16 rounded-full bg-hanwha-orange/10 border border-hanwha-orange/50 flex items-center justify-center mx-auto mb-8 shadow-[0_0_20px_rgba(242,125,38,0.1)]">
-                <Shield className="w-8 h-8 text-hanwha-orange" />
+              <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-8 border ${success ? 'border-green-500/50 bg-green-500/10' : 'border-red-500/50 bg-red-500/10'}`}>
+                {success ? <Shield className="w-8 h-8 text-green-500" /> : <Target className="w-8 h-8 text-red-500" />}
               </div>
               
-              <h2 className="text-3xl font-light tracking-[0.2em] mb-4 uppercase">전투 평가 결과</h2>
+              <h2 className="text-3xl font-bold tracking-[0.2em] mb-4 uppercase">
+                {success ? (
+                  <span className="text-green-500">임무 성공 (SUCCESS)</span>
+                ) : (
+                  <span className="text-red-500">임무 실패 (FAILED)</span>
+                )}
+              </h2>
               <p className="text-xs text-white/50 mb-8 font-mono leading-relaxed uppercase tracking-tighter italic">
-                미션이 종료되었습니다. 전술 작전 데이터가 한화에어로스페이스 지휘 인프라에 성공적으로 동기화되었습니다.
+                {success 
+                  ? '기지 방어 임무를 완수했습니다. 모든 적 위협이 제거되었으며, K9 자주포의 정밀 타격 능력이 입증되었습니다.'
+                  : '기지 방어망이 붕괴되었습니다. K9 자주포 및 레드백 IFV의 화력 지원이 차단되었으며, 추가 위협을 저지하지 못했습니다.'}
               </p>
               
               <div className="grid grid-cols-2 gap-4 mb-8">

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { MissionType, GameState } from './types';
 import { MissionSelector } from './components/MissionSelector';
 import { MissionBriefing } from './components/MissionBriefing';
@@ -34,47 +34,52 @@ export default function App() {
     }
   }, []);
 
-  const handleMissionSelect = (mission: MissionType) => {
+  const handleMissionSelect = useCallback((mission: MissionType) => {
     setGameState(prev => ({ 
       ...prev, 
       currentMission: 'PRE_MISSION',
       selectedMission: mission 
     }));
-  };
+  }, []);
 
-  const handleStartMission = () => {
-    if (gameState.selectedMission) {
-      setGameState(prev => ({ 
-        ...prev, 
-        currentMission: gameState.selectedMission! 
-      }));
-    }
-  };
+  const handleStartMission = useCallback(() => {
+    setGameState(prev => {
+      if (prev.selectedMission) {
+        return { 
+          ...prev, 
+          currentMission: prev.selectedMission 
+        };
+      }
+      return prev;
+    });
+  }, []);
 
-  const handleMissionComplete = (score: number) => {
-    const mission = gameState.currentMission;
-    const newHighScores = {
-      ...gameState.highScores,
-      [mission]: Math.max(gameState.highScores[mission] || 0, score),
-    };
-    
-    setGameState(prev => ({
-      ...prev,
-      currentMission: 'MENU',
-      selectedMission: null,
-      highScores: newHighScores,
-    }));
-    
-    localStorage.setItem('hanwha_scores', JSON.stringify(newHighScores));
-  };
+  const handleMissionComplete = useCallback((score: number) => {
+    setGameState(prev => {
+      const mission = prev.currentMission;
+      const newHighScores = {
+        ...prev.highScores,
+        [mission]: Math.max(prev.highScores[mission] || 0, score),
+      };
+      
+      localStorage.setItem('hanwha_scores', JSON.stringify(newHighScores));
+      
+      return {
+        ...prev,
+        currentMission: 'MENU',
+        selectedMission: null,
+        highScores: newHighScores,
+      };
+    });
+  }, []);
 
-  const handleMissionExit = () => {
+  const handleMissionExit = useCallback(() => {
     setGameState(prev => ({ 
       ...prev, 
       currentMission: 'MENU',
       selectedMission: null 
     }));
-  };
+  }, []);
 
   return (
     <div className="w-full h-screen">

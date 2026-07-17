@@ -13,45 +13,86 @@ export const EngineMission: React.FC<MissionProps> = ({ onComplete, onExit }) =>
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const TOTAL_STAGES = 10;
-  const SPEED = 2 + stage * 0.5;
+  const gameLoopRef = useRef<number>(null!);
+  const lastTimeRef = useRef<number>(performance.now());
+  const stateRef = useRef({
+    position: 0,
+    direction: 1,
+    stage: 0,
+    gameOver: false,
+    success: false
+  });
 
   useEffect(() => {
-    if (gameOver || success) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        handleAssemble();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [stage, gameOver, success]); // Re-bind when state changes to capture correct closure
 
-    const interval = setInterval(() => {
-      setPosition(p => {
-        const next = p + direction * SPEED;
-        if (next > 100 || next < 0) {
-          setDirection(d => -d);
-          return p + -direction * SPEED;
+  useEffect(() => {
+    const loop = (time: number) => {
+      const delta = (time - lastTimeRef.current) / 1000;
+      lastTimeRef.current = time;
+
+      if (!stateRef.current.gameOver && !stateRef.current.success) {
+        const speed = 120 + stateRef.current.stage * 30; // Speed in pixels/sec roughly
+        let nextPos = stateRef.current.position + stateRef.current.direction * (speed * delta);
+        
+        if (nextPos > 100) {
+          nextPos = 100;
+          stateRef.current.direction = -1;
+        } else if (nextPos < 0) {
+          nextPos = 0;
+          stateRef.current.direction = 1;
         }
-        return next;
-      });
-    }, 16);
+        
+        stateRef.current.position = nextPos;
+        setPosition(nextPos);
+      }
+      
+      gameLoopRef.current = requestAnimationFrame(loop);
+    };
 
-    return () => clearInterval(interval);
-  }, [direction, stage, gameOver, success, SPEED]);
+    gameLoopRef.current = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(gameLoopRef.current);
+  }, []);
 
   const handleAssemble = () => {
-    const accuracy = Math.abs(50 - position);
+    if (gameOver || success) return;
+
+    const currentPos = stateRef.current.position;
+    const accuracy = Math.abs(50 - currentPos);
     
-    if (accuracy < 10) {
-      const stageScore = Math.round((10 - accuracy) * 100);
+    if (accuracy < 12) { // Slightly more forgiving window
+      const stageScore = Math.round((12 - accuracy) * 100);
       setScore(s => s + stageScore);
       setFeedback('PERFECT MATCH');
       
-      if (stage + 1 >= TOTAL_STAGES) {
+      if (stateRef.current.stage + 1 >= TOTAL_STAGES) {
         setSuccess(true);
+        stateRef.current.success = true;
       } else {
-        setStage(s => s + 1);
-        setPosition(Math.random() * 100);
+        const nextStage = stateRef.current.stage + 1;
+        setStage(nextStage);
+        stateRef.current.stage = nextStage;
+        
+        // Randomize start position for next stage
+        const randomStart = Math.random() * 100;
+        stateRef.current.position = randomStart;
+        setPosition(randomStart);
       }
     } else {
       setFeedback('ASSEMBLY ERROR');
       setGameOver(true);
+      stateRef.current.gameOver = true;
     }
 
-    setTimeout(() => setFeedback(null), 1000);
+    setTimeout(() => setFeedback(null), 800);
   };
 
   return (
@@ -95,11 +136,11 @@ export const EngineMission: React.FC<MissionProps> = ({ onComplete, onExit }) =>
             <div className="absolute -inset-12 border border-hanwha-orange/5 rounded-full animate-spin-slow" />
             <motion.div 
                 animate={{ rotate: 360 }}
-                transition={{ duration: 10 / SPEED, repeat: Infinity, ease: 'linear' }}
+                transition={{ duration: 10 / (2 + stage * 0.5), repeat: Infinity, ease: 'linear' }}
                 className="w-80 h-80 rounded-full border-2 border-white/5 flex items-center justify-center relative p-8 bg-black/40 backdrop-blur-sm"
             >
                 <img 
-                    src="/src/assets/images/aviation_jet_engine_1784252387378.jpg" 
+                    src="/assets/images/aviation_jet_engine_1784252387378.jpg" 
                     className="w-full h-full rounded-full object-cover opacity-60"
                     alt="Core"
                     referrerPolicy="no-referrer"
@@ -161,8 +202,19 @@ export const EngineMission: React.FC<MissionProps> = ({ onComplete, onExit }) =>
             </div>
             <div className="flex flex-col">
                 <span className="text-[9px] text-hanwha-orange/50 mb-1 uppercase tracking-widest font-bold">압축기 RPM</span>
-                <span className="text-2xl tracking-tighter">{(SPEED * 1000).toFixed(0)}</span>
+                <span className="text-2xl tracking-tighter">{(12000 + stage * 2000).toLocaleString()}</span>
             </div>
+            <div className="flex flex-col border-l border-white/10 pl-12">
+                <span className="text-[9px] text-hanwha-orange/50 mb-1 uppercase tracking-widest font-bold">제어 모드</span>
+                <span className="text-2xl tracking-tighter text-hanwha-orange">SPACE / CLICK</span>
+            </div>
+        </div>
+        
+        <div className="absolute top-32 left-12 p-4 border border-white/5 bg-black/40 rounded-sm">
+            <p className="text-[9px] font-mono opacity-50 italic leading-tight">
+              GE F404/F414 라이선스 생산 노하우 적용 중.<br/>
+              대한민국 독자 항공 엔진 개발을 위한 정밀 데이터 수집.
+            </p>
         </div>
       </main>
 
@@ -182,8 +234,12 @@ export const EngineMission: React.FC<MissionProps> = ({ onComplete, onExit }) =>
                 {success ? <CheckCircle2 className="w-8 h-8 text-green-500" /> : <Zap className="w-8 h-8 text-red-500" />}
               </div>
               
-              <h2 className="text-3xl font-light tracking-[0.2em] mb-4 uppercase">
-                {success ? '조립 인증 완료' : '치명적 결함 발생'}
+              <h2 className="text-3xl font-bold tracking-[0.2em] mb-4 uppercase">
+                {success ? (
+                  <span className="text-green-500">임무 성공 (SUCCESS)</span>
+                ) : (
+                  <span className="text-red-500">임무 실패 (FAILED)</span>
+                )}
               </h2>
               <p className="text-xs text-white/50 mb-8 font-mono leading-relaxed uppercase tracking-tighter italic">
                 {success 
